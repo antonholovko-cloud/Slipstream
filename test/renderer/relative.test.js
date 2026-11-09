@@ -148,3 +148,31 @@ test('"Gaps from": iRacing estimate by default, measured pace when chosen (estim
   assert.deepEqual(others.map(gapOf), ['2.9', '1.8', '3.8']);
   ov.close();
 });
+
+test('info bar shows my estimated iRating gain / loss; the column is opt-in', async () => {
+  const { state } = demoRace();
+  const st = structuredClone(state);
+  st.cars.find((c) => c.isPlayer).irDelta = 14;
+  const ov = await loadOverlay('relative', { settings: { groupByClass: false } });
+  ov.render(st);
+  const ir = ov.$('.footer .f-ir');
+  assert.match(ir.textContent, /iR \+14/);
+  assert.ok(ir.querySelector('b').classList.contains('green'));
+  assert.equal(ov.$$('td.c-irDelta').length, 0);
+  st.cars.find((c) => c.isPlayer).irDelta = -9;
+  ov.render(st);
+  assert.match(ov.$('.footer .f-ir').textContent, /iR -9/);
+  assert.ok(ov.$('.footer .f-ir b').classList.contains('red'));
+  // practice: no estimate, nothing shown
+  for (const c of st.cars) c.irDelta = null;
+  ov.render(st);
+  assert.equal(ov.$('.footer .f-ir'), null);
+  ov.close();
+
+  const cols = require('../../src/shared/registry').OVERLAYS.find((o) => o.id === 'relative').schema[0].columns.map((c) => ({ id: c.id, on: c.default || c.id === 'irDelta' }));
+  const ov2 = await loadOverlay('relative', { settings: { groupByClass: false, columns: cols, footerIr: false } });
+  ov2.render(state);
+  assert.ok(ov2.$$('td.c-irDelta').some((td) => /^[+-]?\d+$/.test(td.textContent)));
+  assert.equal(ov2.$('.footer .f-ir'), null);
+  ov2.close();
+});

@@ -7,6 +7,10 @@ Host.register('relative', function (root) {
   let multiClass = false;
   let grouped = false; // class blocks: rows no longer run top-to-bottom in track order, so gaps get an ahead/behind arrow
 
+  // estimated iRating change if the race finished in the current order (races and qualifying only)
+  const irCls = (d) => (d > 0 ? 'green' : d < 0 ? 'red' : 'dim');
+  const irText = (d) => (d === null || d === undefined ? '' : `${d > 0 ? '+' : ''}${d}`);
+
   function row(c, r, s, cols, isRace) {
     const E = Fmt.esc;
     const cls = [];
@@ -24,6 +28,7 @@ Host.register('relative', function (root) {
         case 'name': return `<td class="c-name ${nameCls}">${E(Fmt.driverName(c, s.nameFormat))}</td>`;
         case 'license': return `<td class="c-license">${Fmt.license(c)}</td>`;
         case 'irating': return `<td class="c-irating">${Fmt.irating(c.irating)}</td>`;
+        case 'irDelta': return `<td class="c-irDelta ${irCls(c.irDelta)}">${irText(c.irDelta)}</td>`;
         case 'pit': return `<td class="c-pit">${c.onPitRoad ? '<span class="tag pit">PIT</span>' : ''}</td>`;
         case 'last': return `<td class="c-last">${c.lastLap > 0 ? Fmt.lapTime(c.lastLap) : ''}</td>`;
         case 'gap': return `<td class="c-gap ${nameCls}">${r ? (grouped && r.gap ? `<span class="dir">${r.gap > 0 ? '▲' : '▼'}</span>` : '') + Math.abs(r.gap).toFixed(s.gapDecimals) : ''}</td>`;
@@ -96,7 +101,9 @@ Host.register('relative', function (root) {
       if (s.header) {
         const inc = ses.incidentLimit ? `${p.incidents}/${ses.incidentLimit}x` : `${p.incidents ?? 0}x`;
         const rem = ses.timeRemain !== null && ses.timeRemain !== undefined ? Fmt.duration(ses.timeRemain) : ses.lapsRemain !== null ? `${ses.lapsRemain} laps` : '';
-        const f = `<span>P<b>${p.classPosition || '–'}</b>/${p.classCount || '–'}</span><span>SOF <b>${ses.sof || '–'}</b></span><span>Inc <b>${inc}</b></span><span><b>${rem}</b></span>`;
+        const f = `<span>P<b>${p.classPosition || '–'}</b>/${p.classCount || '–'}</span><span>SOF <b>${ses.sof || '–'}</b></span><span>Inc <b>${inc}</b></span>`
+          + (s.footerIr && me && me.irDelta !== null && me.irDelta !== undefined ? `<span class="f-ir">iR <b class="${irCls(me.irDelta)}">${irText(me.irDelta)}</b></span>` : '')
+          + `<span><b>${rem}</b></span>`;
         if (f !== lastFooter) { footer.innerHTML = f; lastFooter = f; }
       }
     },

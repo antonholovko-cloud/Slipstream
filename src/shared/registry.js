@@ -54,6 +54,7 @@
     { id: 'name', label: 'Driver', default: true },
     { id: 'license', label: 'License / SR', default: true },
     { id: 'irating', label: 'iRating', default: true },
+    { id: 'irDelta', label: 'iRating +/- (est.)', default: false },
     { id: 'pit', label: 'Pit indicator', default: true },
     { id: 'last', label: 'Last lap', default: false },
     { id: 'gap', label: 'Gap', default: true },
@@ -98,6 +99,7 @@
           options: [{ value: 'full', label: 'First Last' }, { value: 'short', label: 'F. Last' }, { value: 'last', label: 'Last' }, { value: 'abbrev', label: 'LAS' }] },
         { key: 'gapDecimals', label: 'Gap decimals', type: 'number', min: 0, max: 3, default: 1 },
         { key: 'header', label: 'Show info bar (position, SOF, incidents)', type: 'bool', default: true },
+        { key: 'footerIr', label: 'Info bar: my estimated iRating gain / loss at the current position', type: 'bool', default: true },
       ],
     },
     {
