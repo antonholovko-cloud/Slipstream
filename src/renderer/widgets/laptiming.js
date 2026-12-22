@@ -1,6 +1,7 @@
 /*
  * Lap Timing: live sectors for the current lap, last/best/optimal and a lap log.
- * Sector colors: purple = session best (any car), green = personal best, yellow = slower.
+ * Sector colors: purple = session best (any car), green = personal best, yellow = slower,
+ * red = off track in that sector (only that sector: the rest of an off lap keeps its colors).
  */
 Host.css(`
 .lt { position:absolute; inset:0; display:flex; flex-direction:column; padding:.4rem .5rem; gap:.4rem; }
@@ -16,6 +17,8 @@ Host.css(`
 .lt .box.purple { background:color-mix(in srgb, var(--purple) 22%, transparent); border-bottom-color:var(--purple); }
 .lt .box.green { background:color-mix(in srgb, var(--green) 20%, transparent); border-bottom-color:var(--green); }
 .lt .box.yellow { background:color-mix(in srgb, var(--yellow) 16%, transparent); border-bottom-color:var(--yellow); }
+.lt .box.red { background:color-mix(in srgb, var(--red) 22%, transparent); border-bottom-color:var(--red); }
+.lt .box.active.red { border-bottom-color:var(--red); }
 .lt .sum { display:flex; justify-content:space-between; gap:.5rem; font-size:.85rem; flex:none; padding:0 .15rem; }
 .lt .sum span { white-space:nowrap; color:var(--dim); }
 .lt .sum b { color:var(--text); font-weight:700; }
@@ -25,7 +28,7 @@ Host.css(`
 .lt td { text-align:right; padding:0 .35em; height:1.6em; white-space:nowrap; }
 .lt th:first-child, .lt td:first-child { text-align:left; color:var(--dim); }
 .lt tr:nth-child(even) td { background:var(--bg-alt); }
-.lt td.purple { color:var(--purple); } .lt td.green { color:var(--green); } .lt td.yellow { color:var(--yellow); }
+.lt td.purple { color:var(--purple); } .lt td.green { color:var(--green); } .lt td.yellow { color:var(--yellow); } .lt td.red { color:var(--red); }
 .lt tr.bad td { opacity:.5; }
 .lt .flag { font-size:.62rem; font-weight:700; padding:0 .25rem; border-radius:3px; margin-left:.25rem; vertical-align:1px; }
 .lt .flag.off { background:var(--red); color:#fff; }
@@ -68,8 +71,9 @@ Host.register('laptiming', function (root) {
       const n = tm.starts.length;
       const pb = tm.personalBest, sb = tm.sessionBest;
       const fmt = (x) => (x > 0 ? (x < 60 ? x.toFixed(dec) : Fmt.lapTime(x, dec)) : '–');
-      const cls = (x, k) => {
+      const cls = (x, k, off) => {
         if (!s.colorSectors || !(x > 0)) return '';
+        if (off) return 'red';
         if (sb[k] > 0 && x <= sb[k] + 0.0005) return 'purple';
         if (pb[k] > 0 && x <= pb[k] + 0.0005) return 'green';
         return 'yellow';
@@ -82,8 +86,8 @@ Host.register('laptiming', function (root) {
         let html = `<div class="box lap"><small>Lap</small><b>${c && c.timed ? Fmt.lapTime(c.lapRunning, 1) : '–'}</b></div>`;
         for (let k = 0; k < n; k++) {
           const done = c && c.times[k] > 0 && c.sector !== k ? c.times[k] : null;
-          if (c && c.timed && c.sector === k) html += `<div class="box active"><small>S${k + 1}</small><b>${c.running !== null ? c.running.toFixed(1) : '–'}</b></div>`;
-          else html += `<div class="box ${done ? cls(done, k) : ''}"><small>S${k + 1}</small><b>${done ? fmt(done) : '–'}</b></div>`;
+          if (c && c.timed && c.sector === k) html += `<div class="box active${s.colorSectors && c.offNow ? ' red' : ''}"><small>S${k + 1}</small><b>${c.running !== null ? c.running.toFixed(1) : '–'}</b></div>`;
+          else html += `<div class="box ${done ? cls(done, k, c.offs && c.offs[k]) : ''}"><small>S${k + 1}</small><b>${done ? fmt(done) : '–'}</b></div>`;
         }
         q('.cur').classList.toggle('many', n > 5);
         if (set('cur', html)) fitBoxes();
@@ -111,9 +115,11 @@ Host.register('laptiming', function (root) {
           const bad = e.off || e.pit;
           const flags = (e.off ? '<span class="flag off">OFF</span>' : '') + (e.pit ? '<span class="flag pit">PIT</span>' : '');
           const best = !bad && tm.bestLap && Math.abs(e.time - tm.bestLap) < 0.0005;
-          let r = `<tr class="${bad ? 'bad' : ''}"><td>${e.lap > 0 ? e.lap : ''}${flags}</td><td class="${best ? 'green' : ''}">${Fmt.lapTime(e.time, dec)}</td>`;
+          // an off lap stays bright: only its off sectors are red, the clean ones keep their colors
+          let r = `<tr class="${e.pit ? 'bad' : ''}"><td>${e.lap > 0 ? e.lap : ''}${flags}</td><td class="${best ? 'green' : ''}">${Fmt.lapTime(e.time, dec)}</td>`;
           if (s.logDelta) r += `<td class="${best ? 'green' : ''}">${tm.bestLap ? (best ? '–' : Fmt.signed(e.time - tm.bestLap, Math.min(dec, 2))) : ''}</td>`;
-          if (s.logSectors) for (let k = 0; k < n; k++) r += `<td class="${bad ? '' : cls(e.sectors[k], k)}">${fmt(e.sectors[k])}</td>`;
+          // entries without per-sector flags: the whole off lap counts as off
+          if (s.logSectors) for (let k = 0; k < n; k++) r += `<td class="${e.pit ? '' : cls(e.sectors[k], k, e.offs ? e.offs[k] : e.off)}">${fmt(e.sectors[k])}</td>`;
           if (s.logFuel) r += `<td>${e.fuel > 0 ? Fmt.fuel(e.fuel, u) : ''}</td>`;
           body += r + '</tr>';
         }

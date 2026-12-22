@@ -316,6 +316,53 @@
     ], false);
   }
 
+  // ---------------- iRacing monitor ----------------
+  const displayName = (d, i) => `${i + 1}: ${d.label || 'Display ' + (i + 1)} (${(d.physical || d.bounds).width}×${(d.physical || d.bounds).height}${d.primary ? ', main' : ''})`;
+  let monitorMove = true; // "move overlays too", remembered while the window is open
+
+  function simStatusText(st) {
+    if (!st) return 'Checking iRacing\'s display settings…';
+    if (!st.exists) return `iRacing's display settings weren't found (${esc(st.file)}). Start iRacing once so it creates them.`;
+    const i = displays.findIndex((d) => d.id === st.displayId);
+    const where = i >= 0 ? ` on monitor <b>${esc(displayName(displays[i], i))}</b>` : '';
+    if (st.mode === 'fullscreen') return 'iRacing currently runs in <b>exclusive fullscreen</b> (overlays can\'t be drawn over it).';
+    if (st.mode === 'bordered') return `iRacing currently runs in a <b>window with a title bar</b>${where}.`;
+    return `iRacing currently runs as a <b>borderless window</b>${where}.`;
+  }
+
+  function monitorCard() {
+    const body = h(`<div class="updinfo"><p class="sim-status">${simStatusText(null)}</p><div class="sim-fields grid2"></div><div class="row"></div><p class="sim-result"></p>
+      <p class="dim">Slipstream sets iRacing to a borderless window that fills the monitor you pick. Close iRacing first: it rewrites these settings when it quits.
+      The first change keeps a backup of iRacing's original file next to it.</p></div>`);
+    let pick = (displays.find((d) => !d.primary) || displays[0] || {}).id;
+    const opts = displays.map((d, i) => ({ value: String(d.id), label: displayName(d, i) }));
+    const sel = field({ label: 'Run iRacing on', type: 'select', options: opts }, String(pick), (v) => { pick = Number(v); });
+    const mv = field({ label: 'Move overlays to this monitor too (all profiles)', type: 'bool' }, monitorMove, (v) => { monitorMove = v; });
+    $('.sim-fields', body).append(sel, mv);
+    const btn = h('<button class="btn small primary">Put iRacing on this monitor</button>');
+    const result = $('.sim-result', body);
+    const show = (st) => { $('.sim-status', body).innerHTML = simStatusText(st); };
+    btn.onclick = async () => {
+      btn.disabled = true;
+      const move = monitorMove;
+      if (move) localEchoes++; // moved overlays come back as a config push; keep this page (and its message) as is
+      const r = await api.invoke('settings:setSimDisplay', pick, move);
+      if (move && !(r && r.ok) && localEchoes > 0) localEchoes--;
+      btn.disabled = false;
+      if (!r || !r.ok) { result.className = 'sim-result warnbox'; result.textContent = '⚠ ' + ((r && r.error) || 'Could not change iRacing\'s settings.'); return; }
+      result.className = 'sim-result ok';
+      result.textContent = 'Done. iRacing opens on this monitor next time you start it.' + (r.moved ? ` Moved ${r.moved} overlay position${r.moved === 1 ? '' : 's'}.` : '');
+      show(r.status);
+    };
+    if (!displays.length) btn.disabled = true;
+    $('.row', body).append(btn);
+    api.invoke('settings:simDisplay').then((st) => {
+      show(st);
+      if (st && st.exists === false) btn.disabled = true;
+    });
+    return card('iRacing monitor', [body], false);
+  }
+
   function pageOverlay(el, id) {
     const d = R.byId(id);
     const s = ov(id);
@@ -432,6 +479,7 @@
     ]);
     if (hotkeyErrors.length) hk.append(h(`<div class="warnbox">⚠ ${hotkeyErrors.map(esc).join('<br>')}</div>`));
     el.append(hk);
+    el.append(monitorCard());
     const maps = Object.keys(cfg.trackMaps || {});
     const tm = card('Learned track maps', [h(`<div style="padding:10px 0;color:var(--dim)">${maps.length} track(s) learned. The map is recorded automatically during your first clean lap on a track.</div>`)], false);
     const forget = h('<button class="btn small danger" style="margin-bottom:12px">Forget all track maps</button>');

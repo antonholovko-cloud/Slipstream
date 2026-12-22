@@ -3,7 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 const INVOKE = new Set([
   'overlay:init', 'overlay:getBounds',
   'settings:get', 'settings:setOverlay', 'settings:resetOverlay', 'settings:setGlobal', 'settings:setEditMode', 'settings:setHidden',
-  'settings:profile', 'settings:forgetTrack', 'settings:displays', 'settings:update', 'settings:classes',
+  'settings:profile', 'settings:forgetTrack', 'settings:displays', 'settings:simDisplay', 'settings:setSimDisplay', 'settings:update', 'settings:classes',
   'stats:list', 'stats:delete',
 ]);
 const SEND = new Set(['overlay:setBounds']);

@@ -219,4 +219,23 @@ test('an off-track spoils the personal best of that sector only, not the later s
   assert.ok(Math.abs(s1 - 10) < 0.1 && Math.abs(s3 - 10) < 0.1, `${st.personalBest}`);
   assert.ok(Math.abs(s2 - 11) < 0.1, `${st.personalBest}`);
   assert.ok(st.log[st.log.length - 1].off, 'the lap itself is still off');
+  assert.deepEqual(st.log[st.log.length - 1].offs, [false, true, false], 'only sector 2 is marked off');
+  // optimal = the clean sectors of the off lap + the old sector 2
+  assert.ok(Math.abs(st.optimal - 31) < 0.3, `${st.optimal}`);
+  // session best follows the same rule: the off sector never becomes the purple one
+  assert.ok(Math.abs(st.sessionBest[1] - 11) < 0.1 && Math.abs(st.sessionBest[0] - 10) < 0.1, `${st.sessionBest}`);
+});
+
+test('current lap reports which finished sectors had an off-track, and an off in progress', () => {
+  const tr = new TimingTracker();
+  // off around 0.2 of every lap (sector 1); read the state while driving sector 2, then while off
+  const offAt = (t, d) => d % 1 > 0.2 && d % 1 < 0.25;
+  let st = drive(tr, [{ idx: 0, lap: 30, start: 0.95, offAt }], { seconds: 1.5 + 30 + 15 });
+  assert.equal(st.current.sector, 1);
+  assert.deepEqual(st.current.offs, [true, false, false]);
+  assert.equal(st.current.offNow, false);
+  const tr2 = new TimingTracker();
+  st = drive(tr2, [{ idx: 0, lap: 30, start: 0.95, offAt }], { seconds: 1.5 + 30 + 6.6 });
+  assert.equal(st.current.sector, 0);
+  assert.equal(st.current.offNow, true);
 });

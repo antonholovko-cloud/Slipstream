@@ -79,7 +79,7 @@ class TimingTracker {
       const isPlayer = i === playerIdx;
       let st = this.cars.get(i);
       if (!st) {
-        st = { pct, t, sector: this.sectorOf(pct), secStart: null, lapStart: null, times: [], dirty: false, off: false, secOff: false, pit: false, fuelStart: null };
+        st = { pct, t, sector: this.sectorOf(pct), secStart: null, lapStart: null, times: [], offs: [], dirty: false, off: false, secOff: false, pit: false, fuelStart: null };
         this.cars.set(i, st);
         continue;
       }
@@ -91,7 +91,7 @@ class TimingTracker {
       if (d < -0.5) d += 1;
       if (d < 0 || d > MAX_STEP || !(t > st.t)) {
         // went backwards, towed or reset: the current lap can't be timed
-        if (d < -0.001 || d > MAX_STEP) { st.secStart = null; st.lapStart = null; st.times = []; }
+        if (d < -0.001 || d > MAX_STEP) { st.secStart = null; st.lapStart = null; st.times = []; st.offs = []; }
         st.pct = pct; st.t = t;
         continue;
       }
@@ -110,13 +110,15 @@ class TimingTracker {
           const prev = (k - 1 + n) % n;
           const dur = tc - st.secStart;
           st.times[prev] = dur;
-          if (!st.dirty && dur > 0) {
+          st.offs[prev] = st.secOff;
+          // An off-track spoils that sector only: the clean sectors of an off lap still count for
+          // the personal / session bests and so for the optimal lap (the lap itself is off).
+          if (!st.dirty && !st.secOff && dur > 0) {
             const cls = classOf(i);
             if (!this.sessionBest.has(cls)) this.sessionBest.set(cls, []);
             const sbc = this.sessionBest.get(cls);
             if (!(sbc[prev] <= dur)) sbc[prev] = dur;
-            // an off-track spoils that sector's personal best, not the rest of the lap (the lap itself is off)
-            if (isPlayer && !st.secOff && !(this.personalBest[prev] <= dur)) this.personalBest[prev] = dur;
+            if (isPlayer && !(this.personalBest[prev] <= dur)) this.personalBest[prev] = dur;
           }
         }
         if (k === 0) {
@@ -124,7 +126,7 @@ class TimingTracker {
             const time = tc - st.lapStart;
             const prevLap = this.log.length ? this.log[this.log.length - 1].lap : 0;
             const entry = {
-              lap: Math.max(v.LapCompleted ?? 0, prevLap + 1), time, sectors: st.times.slice(0, n), off: st.off, pit: st.pit,
+              lap: Math.max(v.LapCompleted ?? 0, prevLap + 1), time, sectors: st.times.slice(0, n), offs: Array.from({ length: n }, (_, k) => !!st.offs[k]), off: st.off, pit: st.pit,
               fuel: st.fuelStart !== null && v.FuelLevel !== undefined ? st.fuelStart - v.FuelLevel : null, at: t, official: false,
             };
             this.log.push(entry);
@@ -137,6 +139,7 @@ class TimingTracker {
             if (!entry.off && !entry.pit && (this.bestLap === null || time < this.bestLap)) this.bestLap = time;
           }
           st.times = [];
+          st.offs = [];
           st.lapStart = tc;
           st.off = false;
           st.pit = !!(v.CarIdxOnPitRoad && v.CarIdxOnPitRoad[i]);
@@ -197,6 +200,8 @@ class TimingTracker {
       current: st ? {
         sector: st.sector,
         times: st.times.slice(0, n),
+        offs: Array.from({ length: n }, (_, k) => !!st.offs[k]), // finished sectors of this lap with an off-track
+        offNow: st.secOff, // off track in the sector being driven
         running: st.secStart !== null ? t - st.secStart : null,
         lapRunning: st.lapStart !== null ? t - st.lapStart : null,
         timed: st.lapStart !== null,

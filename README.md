@@ -102,6 +102,13 @@ Windows can't draw overlays on top of a game running in **exclusive fullscreen**
 window. Borderless windowed looks exactly like fullscreen, with no title bar, and performs the same on
 Windows 10 and 11.
 
+**The easy way:** close iRacing, open Slipstream's **General & hotkeys** page, pick a monitor under
+**iRacing monitor** and press **Put iRacing on this monitor**. Slipstream sets iRacing to a borderless window
+that fills that monitor (any monitor, not only the main one) and can move your overlays there too. It keeps a
+backup of iRacing's original file next to it, as `rendererDX11Monitor.ini.slipstream-backup`.
+
+**By hand:**
+
 1. **Close iRacing completely.** iRacing saves its settings when it exits, so changes made while it's running
    are lost.
 2. Open File Explorer and go to **`Documents\iRacing`**.
@@ -146,7 +153,7 @@ and show again when you drive.
 | **Relative** | Cars around you by live time gap, **country flags**, lapping/lapped colors, pit tags, cars grouped by class in multiclass races (the nearest cars always stay in view), gaps from iRacing's estimate like the sim's own relative or measured from recent pace, an optional estimated iRating +/- column, and an info bar (position, SOF, incidents, your estimated iRating gain / loss at your current position, time left) |
 | **Dashboard & Inputs** | Car-specific shift lights with a bright blue over-rev strobe (you choose where it starts), gear, speed, an RPM bar, a throttle/brake/clutch trace, pedal bars, a steering wheel, and a **wheelspin / lock-up light** that strobes while you're slipping, with the brake trace turning yellow where a wheel locked. Optional: the RPM number and a bottom row with lap/last/best/delta, fuel, brake bias, engine warnings and pit limiter (off by default). Every part can be switched off |
 | **Speed** | Just speed and gear, in three layouts. **Side lights** (default): rev lights on both sides fill green to red with RPM and strobe when it's time to shift, with thin outer lanes that strobe amber on wheelspin and red on a lock-up. **Light strip**: the same rev lights as one bar underneath, and the speed turns amber or red while you slip. **Classic**: a rev indicator behind the gear and a round wheelspin / lock-up lamp |
-| **Lap Timing** | Live sector times (green = personal best, purple = class best), last/best/optimal lap, and a lap log with sectors, delta, fuel used, and off-track/pit markers |
+| **Lap Timing** | Live sector times (green = personal best, purple = class best, red = you went off track in that sector), last/best/optimal lap, and a lap log with sectors, delta, fuel used, and off-track/pit markers. The clean sectors of an off lap still count toward your optimal lap |
 | **Fuel Calculator** | Average, last and max fuel per lap (green-flag laps only), laps left, fuel to finish with a safety margin, amount to add, stops needed |
 | **Delta Bar** | Live delta to your best, optimal, session best or last lap, predicted lap time (against the lap iRacing really compares you to, which after an off-track can be slower than your fastest lap), a **sector delta bar** (time gained or lost in the current sector alone), and gap bars to the cars directly ahead and behind that turn green while you gain and red while you lose. In races these are the class cars physically ahead and behind you on track, so after a spin they update at once instead of waiting for the next timing line, and the gap to a car stopped on track shrinks as you close in |
 | **Track Map** | **Learned automatically** from your first clean lap, then saved for that track. Shows every car in class colors, cars in the pits and the start/finish line. **Off by default**; turn it on in settings |

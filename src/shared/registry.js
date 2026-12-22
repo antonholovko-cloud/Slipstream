@@ -183,7 +183,7 @@
     },
     {
       id: 'laptiming', name: 'Lap Timing', icon: '⏲',
-      description: 'Live sector times (green = personal best, purple = session best), last/best/optimal lap and a lap log.',
+      description: 'Live sector times (green = personal best, purple = session best, red = off track), last/best/optimal lap and a lap log.',
       bounds: { x: 1260, y: 120, width: 440, height: 250 },
       needs: ['timing', 'session'],
       defaults: { fps: 20 },
@@ -195,7 +195,7 @@
         { key: 'logSectors', label: 'Sector columns in log', type: 'bool', default: true },
         { key: 'logDelta', label: 'Delta to best column', type: 'bool', default: true },
         { key: 'logFuel', label: 'Fuel used column', type: 'bool', default: true },
-        { key: 'colorSectors', label: 'Color sectors (purple / green / yellow)', type: 'bool', default: true },
+        { key: 'colorSectors', label: 'Color sectors (purple / green / yellow, red = off track)', type: 'bool', default: true },
         { key: 'decimals', label: 'Decimals', type: 'number', min: 1, max: 3, default: 3 },
       ],
     },

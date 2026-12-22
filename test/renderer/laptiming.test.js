@@ -16,7 +16,7 @@ function timing(patch = {}) {
     log: [
       { lap: 2, time: 70.8, sectors: [23.5, 23.6, 23.7], off: false, pit: false, fuel: 4.4 },
       { lap: 3, time: 71.1, sectors: [23.4, 23.9, 23.8], off: false, pit: false, fuel: 4.5 },
-      { lap: 4, time: 75.0, sectors: [24.0, 25.0, 26.0], off: true, pit: false, fuel: 4.6 },
+      { lap: 4, time: 75.0, sectors: [23.45, 25.0, 26.0], offs: [false, true, false], off: true, pit: false, fuel: 4.6 },
       { lap: 5, time: 90.0, sectors: [23.3, 33.0, 33.7], off: false, pit: true, fuel: 3.0 },
     ],
     ...patch,
@@ -75,7 +75,7 @@ test('summary row and header: last, best, optimal', async () => {
   ov.close();
 });
 
-test('lap log: newest first, delta to best, OFF / PIT flags dimmed, best lap green', async () => {
+test('lap log: newest first, delta to best, PIT laps dimmed, best lap green', async () => {
   const ov = await loadOverlay('laptiming');
   ov.render(withTiming());
   const head = [...ov.$$('.logwrap tr')[0].children].map((th) => th.textContent);
@@ -84,16 +84,41 @@ test('lap log: newest first, delta to best, OFF / PIT flags dimmed, best lap gre
   assert.equal(rows.length, 4);
   assert.deepEqual(rows.map((r) => r.firstElementChild.textContent), ['5PIT', '4OFF', '3', '2']);
   assert.ok(rows[0].classList.contains('bad'));
-  assert.ok(rows[1].classList.contains('bad'));
+  assert.ok(!rows[1].classList.contains('bad'), 'an off lap is not grayed out');
   const best = rows[3];
   assert.equal(best.children[1].className, 'green');
   assert.equal(best.children[2].textContent, '–');
   assert.equal(rows[2].children[2].textContent, '+0.30');
-  // bad laps get no sector colors
+  // off lap: only the off sector is red, the clean ones keep their colors; pit laps get none
   assert.ok([...rows[0].children].slice(3, 6).every((td) => td.className === ''));
+  assert.deepEqual([...rows[1].children].slice(3, 6).map((td) => td.className), ['green', 'red', 'yellow']);
   assert.equal(rows[2].children[3].className, 'purple');
   assert.equal(rows[2].children[4].className, 'yellow');
   assert.equal(rows[3].lastElementChild.textContent, '4.40');
+  ov.close();
+});
+
+test('current lap: a finished sector with an off-track is red, and so is the sector being driven while off', async () => {
+  const ov = await loadOverlay('laptiming');
+  ov.render(withTiming({ current: { sector: 2, times: [23.3, 23.5], offs: [true, false, false], offNow: false, running: 1, lapRunning: 50, timed: true } }));
+  assert.deepEqual(boxes(ov).slice(1).map((b) => b.cls), ['red', 'purple', 'active']);
+  ov.render(withTiming({ current: { sector: 2, times: [23.3, 23.5], offs: [false, false, false], offNow: true, running: 1, lapRunning: 50, timed: true } }));
+  assert.deepEqual(boxes(ov).slice(1).map((b) => b.cls), ['purple', 'purple', 'active red']);
+  ov.close();
+});
+
+test('log entries without per-sector off flags: every sector of an off lap is red', async () => {
+  const ov = await loadOverlay('laptiming');
+  ov.render(withTiming({ log: [{ lap: 4, time: 75.0, sectors: [24.0, 25.0, 26.0], off: true, pit: false, fuel: 4.6 }] }));
+  assert.deepEqual([...logRows(ov)[0].children].slice(3, 6).map((td) => td.className), ['red', 'red', 'red']);
+  ov.close();
+});
+
+test('colorSectors off: off sectors are not red either', async () => {
+  const ov = await loadOverlay('laptiming', { settings: { colorSectors: false } });
+  ov.render(withTiming({ current: { sector: 2, times: [23.3, 23.5], offs: [true, false, false], offNow: true, running: 1, lapRunning: 50, timed: true } }));
+  assert.deepEqual(boxes(ov).slice(1).map((b) => b.cls), ['', '', 'active']);
+  assert.ok(!ov.$$('.logwrap td').some((td) => td.classList.contains('red')));
   ov.close();
 });
 

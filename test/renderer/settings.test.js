@@ -219,6 +219,53 @@ test('general page shows hotkey registration errors', async () => {
   sw.close();
 });
 
+// ---------------- iRacing monitor ----------------
+
+const TWO_MONITORS = [
+  { id: 1, label: 'DELL U2720Q', bounds: { x: 0, y: 0, width: 2560, height: 1440 }, physical: { x: 0, y: 0, width: 3840, height: 2160 }, primary: true },
+  { id: 2, label: 'Side', bounds: { x: 3840, y: 0, width: 1920, height: 1080 }, physical: { x: 3840, y: 0, width: 1920, height: 1080 }, primary: false },
+];
+const monitorCard = (sw) => sw.$$('.card').find((c) => /iRacing monitor/.test(c.textContent));
+
+test('general page: iRacing monitor lists monitors in real pixels and shows where iRacing is', async () => {
+  const sw = await loadSettings({ page: 'general', displays: TWO_MONITORS, simDisplay: { file: 'x.ini', exists: true, mode: 'bordered', displayId: 2 } });
+  const c = monitorCard(sw);
+  const sel = fieldByLabel(sw, 'Run iRacing on').querySelector('select');
+  assert.deepEqual([...sel.options].map((o) => o.textContent), ['1: DELL U2720Q (3840×2160, main)', '2: Side (1920×1080)']);
+  assert.equal(sel.value, '2', 'defaults to a secondary monitor');
+  assert.match(c.querySelector('.sim-status').textContent, /window with a title bar on monitor 2: Side/);
+  assert.deepEqual(sw.errors, []);
+  sw.close();
+});
+
+test('general page: putting iRacing on a monitor sends the choice and reports the result', async () => {
+  const sw = await loadSettings({ page: 'general', displays: TWO_MONITORS, setSimDisplay: { ok: true, moved: 3, status: { file: 'x.ini', exists: true, mode: 'borderless', displayId: 1 } } });
+  await sw.input(fieldByLabel(sw, 'Run iRacing on').querySelector('select'), '1', 'change');
+  await sw.click(monitorCard(sw).querySelector('button'));
+  assert.deepEqual(sw.calls('settings:setSimDisplay').pop(), [1, true]);
+  const c = monitorCard(sw);
+  assert.match(c.querySelector('.sim-result').textContent, /Done.*Moved 3 overlay positions/);
+  assert.match(c.querySelector('.sim-status').textContent, /borderless window on monitor 1/);
+
+  await sw.check(fieldByLabel(sw, 'Move overlays to this monitor too (all profiles)').querySelector('input'), false);
+  await sw.click(monitorCard(sw).querySelector('button'));
+  assert.deepEqual(sw.calls('settings:setSimDisplay').pop(), [1, false]);
+  sw.close();
+});
+
+test('general page: iRacing monitor shows errors and a missing ini', async () => {
+  const sw = await loadSettings({ page: 'general', displays: TWO_MONITORS, setSimDisplay: { ok: false, error: 'Close iRacing first' } });
+  await sw.click(monitorCard(sw).querySelector('button'));
+  assert.match(monitorCard(sw).querySelector('.sim-result.warnbox').textContent, /Close iRacing first/);
+  sw.close();
+
+  const sw2 = await loadSettings({ page: 'general', simDisplay: { file: 'C:/x/rendererDX11Monitor.ini', exists: false, mode: 'missing', displayId: null } });
+  const c = monitorCard(sw2);
+  assert.match(c.querySelector('.sim-status').textContent, /weren't found.*Start iRacing once/);
+  assert.equal(c.querySelector('button').disabled, true);
+  sw2.close();
+});
+
 // ---------------- class splits ----------------
 
 const rules = (sw) => sw.config.global.classSplits;

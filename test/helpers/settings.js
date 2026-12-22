@@ -27,7 +27,10 @@ Module._load = origLoad;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function loadSettings({ page = 'home', config, global = {}, classes = null, stats = [], status = { source: 'demo' }, update = null, hotkeyErrors = [] } = {}) {
+async function loadSettings({ page = 'home', config, global = {}, classes = null, stats = [], status = { source: 'demo' }, update = null, hotkeyErrors = [],
+  displays = [{ id: 1, label: 'Display 1', bounds: { x: 0, y: 0, width: 1920, height: 1080 }, physical: { x: 0, y: 0, width: 1920, height: 1080 }, primary: true }],
+  simDisplay = { file: 'C:/iRacing/rendererDX11Monitor.ini', exists: true, mode: 'bordered', displayId: 1 },
+  setSimDisplay = { ok: true, moved: 0 } } = {}) {
   const cfg = migrate(config || {});
   Object.assign(cfg.global, { autoUpdate: false }, global);
   const html = read('renderer/settings.html')
@@ -50,10 +53,15 @@ async function loadSettings({ page = 'home', config, global = {}, classes = null
   const payload = () => ({ config: clone(cfg), hotkeyErrors, userData: tmp, file: path.join(tmp, 'overlay-config.json'), lastSaved: null, backups: [], version: '0.0.0-test' });
   const fake = {
     classes,
+    displays, // what 'settings:displays' returns
+    simDisplay, // what 'settings:simDisplay' returns (iRacing's window per its ini)
+    setSimDisplay, // what 'settings:setSimDisplay' returns, or a function (id, move) => result
     stats, // what 'stats:list' returns // what 'settings:classes' returns (null = no session)
     handlers: {
       'settings:get': () => ({ ...payload(), status, update }),
-      'settings:displays': () => [{ id: 1, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, primary: true }],
+      'settings:displays': () => clone(fake.displays),
+      'settings:simDisplay': () => clone(fake.simDisplay),
+      'settings:setSimDisplay': (id, move) => (typeof fake.setSimDisplay === 'function' ? fake.setSimDisplay(id, move) : fake.setSimDisplay),
       'settings:setGlobal': (patch) => { Object.assign(cfg.global, clone(patch)); emit('settings:config', payload()); },
       'settings:setOverlay': (id, patch) => { Object.assign(cfg.profiles[cfg.activeProfile].overlays[id], clone(patch)); emit('settings:config', payload()); },
       'settings:profile': () => undefined,

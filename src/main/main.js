@@ -8,6 +8,7 @@ const { MockSource } = require('./mock');
 const { RaceModel } = require('./model');
 const { Updater } = require('./updater');
 const { LapStats } = require('./stats');
+const { SimDisplay, displayAt, moveBounds, simRunning } = require('./simdisplay');
 
 // Dev helper: IRO_USERDATA isolates config (must run before the single-instance lock, which is per user-data dir).
 if (process.env.IRO_USERDATA) app.setPath('userData', process.env.IRO_USERDATA);
@@ -633,7 +634,53 @@ function registerIpc() {
 
   // league class splits: who lands in which sub-class with the given rules (preview on the Classes page)
   ipcMain.handle('settings:classes', (e, rules) => (model && model.info ? model.classPreview(rules) : null));
-  ipcMain.handle('settings:displays', () => screen.getAllDisplays().map((d) => ({ id: d.id, bounds: d.bounds, primary: d.id === screen.getPrimaryDisplay().id })));
+  ipcMain.handle('settings:displays', () => displayList());
+
+  // Which monitor iRacing runs on (rendererDX11Monitor.ini), optionally moving the overlays there too.
+  ipcMain.handle('settings:simDisplay', () => simDisplay().status(displayList()));
+  ipcMain.handle('settings:setSimDisplay', async (e, displayId, moveOverlays) => {
+    const displays = displayList();
+    const target = displays.find((d) => d.id === displayId);
+    if (!target) return { ok: false, error: 'That monitor is no longer connected.' };
+    if (source === 'iracing' || await simRunning()) return { ok: false, error: 'Close iRacing first: it rewrites its settings when it quits.' };
+    try { simDisplay().apply(target); } catch (err) { return { ok: false, error: err.message }; }
+    let moved = 0;
+    if (moveOverlays) {
+      config.backup('before-monitor-move');
+      for (const p of Object.values(config.data.profiles)) {
+        for (const s of Object.values(p.overlays)) {
+          if (!s || !s.bounds) continue;
+          const from = displayAt(s.bounds, displays);
+          if (!from || from.id === target.id) continue;
+          s.bounds = moveBounds(s.bounds, from.bounds, target.bounds);
+          moved++;
+        }
+      }
+      config.save();
+      broadcastConfig();
+    }
+    return { ok: true, moved, status: simDisplay().status(displays) };
+  });
+}
+
+// Displays for the settings page. `bounds` are DIP (what overlay windows use); `physical` are the
+// real pixels iRacing's ini uses, which differ on a scaled (e.g. 150%) monitor.
+function displayList() {
+  const primary = screen.getPrimaryDisplay().id;
+  return screen.getAllDisplays().map((d, i) => ({
+    id: d.id,
+    label: d.label || `Display ${i + 1}`,
+    bounds: d.bounds,
+    physical: process.platform === 'win32' ? screen.dipToScreenRect(null, d.bounds) : d.bounds,
+    scale: d.scaleFactor,
+    primary: d.id === primary,
+  }));
+}
+
+let simDisplayStore = null;
+function simDisplay() {
+  if (!simDisplayStore) simDisplayStore = new SimDisplay(path.join(app.getPath('documents'), 'iRacing'));
+  return simDisplayStore;
 }
 
 // ---------------- App lifecycle ----------------

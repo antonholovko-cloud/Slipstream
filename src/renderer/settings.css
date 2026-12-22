@@ -101,6 +101,8 @@ h1 { margin: 0 0 4px; font: 700 26px Rajdhani, sans-serif; letter-spacing: .02em
 .updinfo { padding: 4px 0 14px; font-size: 13px; }
 .updinfo p { margin: 6px 0; }
 .updinfo .dim { color: var(--dim); font-size: 12px; }
+.updinfo .sim-result.ok { color: var(--ok); }
+.updinfo .sim-result:empty { display: none; }
 .tip { background: rgba(56, 189, 248, .08); border: 1px solid rgba(56, 189, 248, .25); color: #bae6fd; padding: 10px 14px; border-radius: 8px; margin: 0 0 18px; font-size: 13px; }
 kbd { background: var(--panel2); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0 6px; font: 12px 'Roboto Mono', monospace; }
 
